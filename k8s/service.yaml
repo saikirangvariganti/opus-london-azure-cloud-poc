@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: opus-azure-cloud-app
+  namespace: production
+  labels:
+    app: opus-azure-cloud-app
+    environment: production
+  annotations:
+    service.beta.kubernetes.io/azure-load-balancer-internal: "true"
+    service.beta.kubernetes.io/azure-load-balancer-internal-subnet: "snet-aks"
+spec:
+  type: ClusterIP
+  selector:
+    app: opus-azure-cloud-app
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+      protocol: TCP
+    - name: metrics
+      port: 9090
+      targetPort: 8080
+      protocol: TCP
+  sessionAffinity: None
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: opus-app-sa
+  namespace: production
+  annotations:
+    azure.workload.identity/client-id: "placeholder-client-id"
+    azure.workload.identity/tenant-id: "placeholder-tenant-id"
+  labels:
+    azure.workload.identity/use: "true"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: production
+data:
+  key_vault_uri: "https://kv-prod-001.vault.azure.net/"
+  acr_login_server: "acropusprod001.azurecr.io"
+  environment: "production"
+  log_level: "INFO"

@@ -1,0 +1,144 @@
+{
+  "name": "opus-azure-cloud-budget-alerts",
+  "description": "Azure Budget alerts and spending thresholds for FinOps management",
+  "version": "1.0.0",
+  "budgets": [
+    {
+      "name": "monthly-platform-budget",
+      "display_name": "Monthly Platform Infrastructure Budget",
+      "amount": 5000,
+      "currency": "GBP",
+      "time_grain": "Monthly",
+      "time_period": {
+        "start_date": "2024-01-01",
+        "end_date": "2024-12-31"
+      },
+      "filter": {
+        "resource_groups": ["rg-opus-azure-cloud-prod"],
+        "tags": {
+          "project": ["opus-azure-cloud"]
+        }
+      },
+      "notifications": [
+        {
+          "name": "alert-at-50-percent",
+          "enabled": true,
+          "operator": "GreaterThan",
+          "threshold": 50,
+          "threshold_type": "Actual",
+          "contact_emails": ["platform-team@opus.co.uk"],
+          "contact_roles": ["Owner", "Contributor"],
+          "message": "Monthly budget has reached 50% of allocated amount"
+        },
+        {
+          "name": "alert-at-80-percent",
+          "enabled": true,
+          "operator": "GreaterThan",
+          "threshold": 80,
+          "threshold_type": "Actual",
+          "contact_emails": ["platform-team@opus.co.uk", "finance@opus.co.uk"],
+          "contact_roles": ["Owner"],
+          "message": "WARNING: Monthly budget has reached 80% - review spending immediately"
+        },
+        {
+          "name": "alert-at-90-percent-forecast",
+          "enabled": true,
+          "operator": "GreaterThan",
+          "threshold": 90,
+          "threshold_type": "Forecasted",
+          "contact_emails": ["platform-team@opus.co.uk", "finance@opus.co.uk", "cto@opus.co.uk"],
+          "contact_roles": ["Owner"],
+          "message": "CRITICAL: Forecasted spend will exceed 90% of monthly budget"
+        },
+        {
+          "name": "alert-at-100-percent",
+          "enabled": true,
+          "operator": "GreaterThan",
+          "threshold": 100,
+          "threshold_type": "Actual",
+          "contact_emails": ["platform-team@opus.co.uk", "finance@opus.co.uk", "cto@opus.co.uk"],
+          "contact_roles": ["Owner"],
+          "message": "BUDGET EXCEEDED: Monthly platform budget has been fully consumed"
+        }
+      ]
+    },
+    {
+      "name": "aks-cluster-budget",
+      "display_name": "AKS Cluster Monthly Budget",
+      "amount": 2000,
+      "currency": "GBP",
+      "time_grain": "Monthly",
+      "filter": {
+        "resource_types": ["Microsoft.ContainerService/managedClusters"],
+        "tags": {
+          "component": ["aks"]
+        }
+      },
+      "notifications": [
+        {
+          "name": "aks-alert-75",
+          "enabled": true,
+          "operator": "GreaterThan",
+          "threshold": 75,
+          "threshold_type": "Actual",
+          "contact_emails": ["platform-team@opus.co.uk"]
+        }
+      ]
+    },
+    {
+      "name": "dev-environment-budget",
+      "display_name": "Development Environment Budget",
+      "amount": 500,
+      "currency": "GBP",
+      "time_grain": "Monthly",
+      "filter": {
+        "tags": {
+          "environment": ["dev"]
+        }
+      },
+      "notifications": [
+        {
+          "name": "dev-alert-80",
+          "enabled": true,
+          "operator": "GreaterThan",
+          "threshold": 80,
+          "threshold_type": "Actual",
+          "contact_emails": ["platform-team@opus.co.uk"]
+        }
+      ]
+    }
+  ],
+  "cost_anomaly_alerts": [
+    {
+      "name": "platform-anomaly-alert",
+      "enabled": true,
+      "threshold_percent": 20,
+      "lookback_period": "BillingMonthToDate",
+      "scope": "subscription",
+      "contact_emails": ["platform-team@opus.co.uk"],
+      "message": "Cost anomaly detected: spending deviation exceeds 20% from baseline"
+    }
+  ],
+  "optimization_recommendations": {
+    "auto_shutdown_dev_resources": {
+      "enabled": true,
+      "schedule": "18:00-08:00 UTC Mon-Fri, all weekend",
+      "resource_types": ["Microsoft.ContainerService/managedClusters"],
+      "environments": ["dev", "testing"],
+      "estimated_savings_percent": 60
+    },
+    "right_sizing": {
+      "enabled": true,
+      "review_frequency": "monthly",
+      "underutilized_threshold_cpu_percent": 20,
+      "underutilized_threshold_memory_percent": 30
+    },
+    "reserved_instances": {
+      "enabled": true,
+      "term": "1Year",
+      "payment_option": "AllUpFront",
+      "scope": "Shared",
+      "estimated_savings_percent": 40
+    }
+  }
+}

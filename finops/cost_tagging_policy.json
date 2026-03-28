@@ -1,0 +1,161 @@
+{
+  "name": "opus-azure-cloud-cost-tagging-policy",
+  "description": "Enforce mandatory cost tagging on all Azure resources for FinOps visibility",
+  "version": "1.0.0",
+  "metadata": {
+    "category": "FinOps",
+    "environment": "production",
+    "owner": "platform-team",
+    "created_by": "terraform",
+    "last_updated": "2024-01-01"
+  },
+  "required_tags": [
+    {
+      "name": "environment",
+      "description": "Deployment environment (production/staging/dev)",
+      "allowed_values": ["production", "staging", "dev", "testing"],
+      "enforce": true
+    },
+    {
+      "name": "cost_center",
+      "description": "Business unit cost center code",
+      "pattern": "^[A-Z]{2}-[0-9]{4}$",
+      "enforce": true
+    },
+    {
+      "name": "project",
+      "description": "Project or application name",
+      "enforce": true
+    },
+    {
+      "name": "owner",
+      "description": "Team or individual responsible for the resource",
+      "enforce": true
+    },
+    {
+      "name": "managed_by",
+      "description": "IaC tool managing this resource",
+      "allowed_values": ["terraform", "bicep", "manual", "arm"],
+      "enforce": true
+    },
+    {
+      "name": "component",
+      "description": "Component type (aks, acr, key-vault, vnet, etc.)",
+      "enforce": false
+    },
+    {
+      "name": "created_at",
+      "description": "Resource creation date (YYYY-MM-DD)",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "enforce": false
+    }
+  ],
+  "azure_policy_definitions": [
+    {
+      "policy_definition_id": "require-tag-environment",
+      "display_name": "Require environment tag on all resources",
+      "policy_type": "Custom",
+      "mode": "Indexed",
+      "parameters": {
+        "tagName": {
+          "type": "String",
+          "defaultValue": "environment"
+        }
+      },
+      "policy_rule": {
+        "if": {
+          "field": "tags['environment']",
+          "exists": "false"
+        },
+        "then": {
+          "effect": "deny"
+        }
+      }
+    },
+    {
+      "policy_definition_id": "require-tag-cost-center",
+      "display_name": "Require cost_center tag on all resources",
+      "policy_type": "Custom",
+      "mode": "Indexed",
+      "policy_rule": {
+        "if": {
+          "field": "tags['cost_center']",
+          "exists": "false"
+        },
+        "then": {
+          "effect": "deny"
+        }
+      }
+    },
+    {
+      "policy_definition_id": "require-tag-owner",
+      "display_name": "Require owner tag on all resources",
+      "policy_type": "Custom",
+      "mode": "Indexed",
+      "policy_rule": {
+        "if": {
+          "field": "tags['owner']",
+          "exists": "false"
+        },
+        "then": {
+          "effect": "deny"
+        }
+      }
+    },
+    {
+      "policy_definition_id": "inherit-rg-tags",
+      "display_name": "Inherit tags from resource group",
+      "policy_type": "BuiltIn",
+      "mode": "Indexed",
+      "policy_rule": {
+        "if": {
+          "anyOf": [
+            {
+              "field": "tags['environment']",
+              "exists": "false"
+            },
+            {
+              "field": "tags['cost_center']",
+              "exists": "false"
+            }
+          ]
+        },
+        "then": {
+          "effect": "modify",
+          "details": {
+            "roleDefinitionIds": [
+              "/providers/microsoft.authorization/roleDefinitions/b24988ac-6180-42a0-ab88-20f7382dd24c"
+            ],
+            "operations": [
+              {
+                "operation": "addOrReplace",
+                "field": "tags['environment']",
+                "value": "[resourceGroup().tags['environment']]"
+              },
+              {
+                "operation": "addOrReplace",
+                "field": "tags['cost_center']",
+                "value": "[resourceGroup().tags['cost_center']]"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "cost_allocation_rules": [
+    {
+      "name": "aks-cost-allocation",
+      "resource_type": "Microsoft.ContainerService/managedClusters",
+      "allocation_method": "proportional",
+      "split_by": "namespace",
+      "tags_to_propagate": ["environment", "cost_center", "project"]
+    },
+    {
+      "name": "acr-cost-allocation",
+      "resource_type": "Microsoft.ContainerRegistry/registries",
+      "allocation_method": "equal",
+      "tags_to_propagate": ["environment", "cost_center"]
+    }
+  ]
+}

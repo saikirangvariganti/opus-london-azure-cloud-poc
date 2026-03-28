@@ -1,0 +1,97 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: opus-azure-cloud-app
+  namespace: argocd
+  labels:
+    app: opus-azure-cloud-app
+    environment: production
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: production
+
+  source:
+    repoURL: https://github.com/saikirangvariganti/opus-london-azure-cloud-poc
+    targetRevision: main
+    path: k8s
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: production
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+      allowEmpty: false
+    syncOptions:
+      - Validate=true
+      - CreateNamespace=true
+      - PrunePropagationPolicy=foreground
+      - PruneLast=true
+      - ApplyOutOfSyncOnly=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m
+
+  revisionHistoryLimit: 10
+
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      jsonPointers:
+        - /spec/replicas
+
+  info:
+    - name: contact
+      value: platform-team@opus.co.uk
+    - name: repository
+      value: https://github.com/saikirangvariganti/opus-london-azure-cloud-poc
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: production
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  description: Production environment project
+
+  sourceRepos:
+    - 'https://github.com/saikirangvariganti/*'
+
+  destinations:
+    - namespace: production
+      server: https://kubernetes.default.svc
+    - namespace: monitoring
+      server: https://kubernetes.default.svc
+
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace
+
+  namespaceResourceBlacklist:
+    - group: ''
+      kind: ResourceQuota
+
+  roles:
+    - name: read-only
+      description: Read-only access
+      policies:
+        - p, proj:production:read-only, applications, get, production/*, allow
+      groups:
+        - developer-team
+
+    - name: sync
+      description: Can sync applications
+      policies:
+        - p, proj:production:sync, applications, sync, production/*, allow
+      groups:
+        - platform-team

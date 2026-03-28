@@ -1,0 +1,80 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: opus-azure-cloud-app
+  namespace: production
+  annotations:
+    kubernetes.io/ingress.class: azure/application-gateway
+    appgw.ingress.kubernetes.io/ssl-redirect: "true"
+    appgw.ingress.kubernetes.io/backend-protocol: "http"
+    appgw.ingress.kubernetes.io/health-probe-hostname: "opus-azure-cloud-app"
+    appgw.ingress.kubernetes.io/health-probe-port: "8080"
+    appgw.ingress.kubernetes.io/health-probe-path: "/health"
+    appgw.ingress.kubernetes.io/waf-policy-for-path: "/subscriptions/placeholder/resourceGroups/rg-opus/providers/Microsoft.Network/ApplicationGatewayWebApplicationFirewallPolicies/waf-policy"
+    appgw.ingress.kubernetes.io/connection-draining: "true"
+    appgw.ingress.kubernetes.io/connection-draining-timeout: "30"
+    nginx.ingress.kubernetes.io/rate-limit: "100"
+    nginx.ingress.kubernetes.io/rate-limit-window: "1m"
+spec:
+  tls:
+    - hosts:
+        - opus-azure-cloud.example.com
+      secretName: opus-tls-secret
+  rules:
+    - host: opus-azure-cloud.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: opus-azure-cloud-app
+                port:
+                  number: 80
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: opus-azure-cloud-app
+                port:
+                  number: 80
+          - path: /metrics
+            pathType: Exact
+            backend:
+              service:
+                name: opus-azure-cloud-app
+                port:
+                  number: 9090
+---
+apiVersion: secrets-store.csi.x-k8s.io/v1
+kind: SecretProviderClass
+metadata:
+  name: azure-kv-provider
+  namespace: production
+spec:
+  provider: azure
+  parameters:
+    usePodIdentity: "false"
+    useVMManagedIdentity: "false"
+    clientID: "placeholder-client-id"
+    keyvaultName: "kv-prod-001"
+    cloudName: "AzurePublicCloud"
+    objects: |
+      array:
+        - |
+          objectName: app-secret
+          objectType: secret
+          objectVersion: ""
+        - |
+          objectName: db-connection-string
+          objectType: secret
+          objectVersion: ""
+    tenantId: "placeholder-tenant-id"
+  secretObjects:
+    - secretName: app-secrets
+      type: Opaque
+      data:
+        - objectName: app-secret
+          key: app-secret
+        - objectName: db-connection-string
+          key: db-connection-string
